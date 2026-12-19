@@ -63,9 +63,28 @@ main{max-width:720px;margin:0 auto;padding:12px}
 .cmp .rh{font-size:14px}.cmp .note{font-size:15px}
 .song-h{font-size:17px;margin:12px 0 5px}
 .trans{font-size:13px;padding:4px 10px;margin:2px 0 8px;border-width:1px}
-.gw{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:10px 0 4px}
-.grid{display:grid;grid-template-columns:50px repeat(var(--n),minmax(30px,1fr));gap:3px 2px}
-.grid .lab{position:sticky;left:0;z-index:1;background:var(--card);font-size:12px;color:#bbb;display:flex;align-items:center}
+.gw{margin:10px 0 4px;min-width:0}
+.grid{display:grid;gap:3px 2px;margin-bottom:10px}
+.grid .lab{font-size:12px;color:#bbb;display:flex;align-items:center;overflow:hidden}
+.grid .lab.bh{color:var(--acc);font-weight:700}
+/* ---------- responsive: fără scroll orizontal ---------- */
+html,body{overflow-x:hidden}
+main{padding:10px max(10px, env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left))}
+body{padding-left:0;padding-right:0;padding-bottom:0}
+.top h1{min-width:0}
+.sh b{min-width:0;overflow-wrap:anywhere}
+.note,.trans,.item{overflow-wrap:anywhere}
+select{max-width:100%;min-width:0}
+.row>*{min-width:0;max-width:100%}
+input,select,textarea{font-size:16px}
+@media (max-width:359px){ .sec{padding:8px} .cmp{padding:0} .sh button{padding:6px 8px} }
+/* ecrane late (telefon landscape, tabletă): vizualizarea pe 2 coloane */
+@media (min-width:640px){
+  main.wide{max-width:1100px}
+  .secs{column-count:2;column-gap:12px}
+  .secs>*{break-inside:avoid}
+  .secs .song-h{break-after:avoid;margin-top:0;padding-top:6px}
+}
 .grid .c{height:34px;border-radius:5px;background:#2a2a2a}
 .grid .c.bt{background:#3a3a3a}
 .grid .c.br{box-shadow:-3px 0 0 #aaa}
@@ -191,7 +210,7 @@ function startPlay(key, stepDur, len, events, loop, onStep){
 }
 // Gridul e sursa adevărului: lovituri pe aceeași coloană sună simultan.
 function playBeat(song, x){
-  startPlay(x.id, 60 / song.bpm / (x.steps / 4), LEN(x), n => INST.map(a => a[0]).filter(i => x.grid[i]?.[n] === 'x'), true, n => markStep(x.id, n));
+  startPlay(x.id, 60 / song.bpm / (x.steps / 4), LEN(x), n => INST.map(a => a[0]).filter(i => x.grid[i]?.[n] === 'x'), true, n => { player.last = n; markStep(x.id, n); });
 }
 function playFill(song, sec){
   if (!sec.hits.length) return;
@@ -240,7 +259,12 @@ let ui = {view:'home', tab:'songs', id:null, edit:false};
 function go(view, id, edit){ stopPlay(); ui = {...ui, view, id, edit:!!edit}; render(); scrollTo(0, 0); }
 const song = id => db.songs.find(s => s.id === id);
 const set = id => db.sets.find(s => s.id === id);
-function render(){ $('app').innerHTML = ui.view === 'song' ? vSong() : ui.view === 'set' ? vSet() : vHome(); if (player) markPlay(player.key, true); }
+function render(){
+  const app = $('app');
+  app.className = ui.view !== 'home' && !ui.edit ? 'wide' : '';
+  app.innerHTML = ui.view === 'song' ? vSong() : ui.view === 'set' ? vSet() : vHome();
+  fillGrids(); if (player) markPlay(player.key, true);
+}
 
 /* ---------- ECRAN PRINCIPAL ---------- */
 function vHome(){
@@ -321,20 +345,40 @@ function mv(k, d){ const a = cur().sections, j = k + d; if (j < 0 || j >= a.leng
 function ren(k){ const n = prompt('Nume secțiune:', sec(k).name); if (n?.trim()){ sec(k).name = n.trim(); upd(); } }
 function delSec(k){ if (confirm('Ștergi „' + sec(k).name + '”?')){ cur().sections.splice(k, 1); upd(); } }
 /* ---------- GRID: afișare + editare ---------- */
-// k dat = editabil. Numerotare 1 & 2 & (8 pași) sau 1 e & a (16 pași).
-function vGrid(x, k){
-  const L = LEN(x), per = x.steps / 4, sub = per === 4 ? ['', 'e', '&', 'a'] : ['', '&'];
-  const cls = c => `c s${c}${c % per ? '' : ' bt'}${c && c % x.steps === 0 ? ' br' : ''}`;
-  let h = `<span class="lab"></span>`;
-  for (let c = 0; c < L; c++) h += `<span class="${cls(c)} hd">${c % per ? sub[c % per] : (c % x.steps) / per + 1}</span>`;
-  // read-only: doar rândurile cu lovituri, ca să fie compact
-  for (const [i, n] of INST.filter(([i]) => k != null || x.grid[i])){
-    const r = rowOf(x, i);
-    h += `<span class="lab">${n}</span>`;
-    for (let c = 0; c < L; c++) h += `<span class="${cls(c)}${r[c] === 'x' ? ' on' : ''}"${k != null ? ` onclick="cell(this,${k},'${i}',${c})"` : ''}></span>`;
-  }
-  return `<div class="gw"><div class="grid${k != null ? ' ed' : ''}" data-g="${x.id}" style="--n:${L}">${h}</div></div>`;
+// Gridul se desenează după ce știm lățimea containerului (fillGrids), ca să nu derulăm niciodată lateral.
+// k dat = editabil.
+function vGrid(x, k){ return `<div class="gw" data-s="${x.id}"${k != null ? ` data-k="${k}"` : ''}></div>`; }
+const findSec = id => { for (const s of db.songs) for (const x of s.sections) if (x.id === id) return x; };
+function fillGrids(){
+  document.querySelectorAll('.gw').forEach(el => {
+    const x = findSec(el.dataset.s), W = el.clientWidth;
+    if (!x || el.dataset.w == W) return;
+    el.dataset.w = W; el.innerHTML = gridHTML(x, el.dataset.k != null ? +el.dataset.k : null, W);
+  });
+  if (player) markStep(player.key, player.last);
 }
+// Rupe gridul în blocuri de câte B pași (32 / 16 / 8), cât încape cu celule de ~32px.
+// Numerotare 1 & 2 & (optimi) sau 1 e & a (șaisprezecimi); M1/M2 = măsura.
+function gridHTML(x, k, W){
+  const L = LEN(x), per = x.steps / 4, sub = per === 4 ? ['', 'e', '&', 'a'] : ['', '&'];
+  const lw = W < 330 ? 28 : 50;
+  let B = L; while (B > 8 && lw + B * 32 > W) B /= 2;
+  const cls = c => `c s${c}${c % per ? '' : ' bt'}${c % x.steps === 0 && c % B ? ' br' : ''}`;
+  const rows = INST.filter(([i]) => k != null || x.grid[i]); // read-only: doar rândurile cu lovituri
+  let out = '';
+  for (let b0 = 0; b0 < L; b0 += B){
+    let h = `<span class="lab bh">${x.bars > 1 && B <= x.steps ? 'M' + (Math.floor(b0 / x.steps) + 1) : ''}</span>`;
+    for (let c = b0; c < b0 + B; c++) h += `<span class="${cls(c)} hd">${c % per ? sub[c % per] : (c % x.steps) / per + 1}</span>`;
+    for (const [i, n] of rows){
+      const r = rowOf(x, i);
+      h += `<span class="lab">${lw < 50 ? AB[i] : n}</span>`;
+      for (let c = b0; c < b0 + B; c++) h += `<span class="${cls(c)}${r[c] === 'x' ? ' on' : ''}"${k != null ? ` onclick="cell(this,${k},'${i}',${c})"` : ''}></span>`;
+    }
+    out += `<div class="grid${k != null ? ' ed' : ''}" data-g="${x.id}" style="grid-template-columns:${lw}px repeat(${B},minmax(0,1fr))">${h}</div>`;
+  }
+  return out;
+}
+let rsz; addEventListener('resize', () => { clearTimeout(rsz); rsz = setTimeout(fillGrids, 120); });
 function cell(el, k, i, c){
   const x = sec(k), r = rowOf(x, i).split(''); r[c] = r[c] === 'x' ? '.' : 'x';
   const s = r.join(''); if (s.includes('x')) x.grid[i] = s; else delete x.grid[i];
@@ -364,7 +408,7 @@ function vSong(){
   return `${topBar(`${esc(s.title)} <small class="hint">♩${s.bpm}</small>`, e)}
     ${e ? `<div class="row" style="margin-bottom:12px"><button onclick="renSong()">✎ Titlu</button>
       <label class="hint">Tempo preview <input type="number" inputmode="numeric" min="40" max="250" value="${s.bpm}" style="width:90px" onchange="cur().bpm=Math.min(250,Math.max(40,+this.value||90));save()"> BPM</label></div>` : ''}
-    ${s.sections.map((x, k) => vSec(s, x, e, k)).join('')}
+    ${e ? s.sections.map((x, k) => vSec(s, x, e, k)).join('') : `<div class="secs">${s.sections.map(x => vSec(s, x, false)).join('')}</div>`}
     ${e ? `<select class="pri" style="width:100%" onchange="addSec(this.value)"><option value="">+ Adaugă secțiune…</option>${TYPES.map(t => `<option>${t}</option>`).join('')}</select>
       <button class="dan" style="width:100%;margin-top:24px" onclick="delSong()">Șterge melodia</button>` : ''}`;
 }
@@ -383,7 +427,7 @@ function vSet(){
       ${n < st.items.length - 1 ? `<textarea placeholder="Trecere spre următoarea (ex. 4 pe hi-hat și intrăm)" oninput="set(ui.id).items[${n}].trans=this.value;save()" style="margin-top:8px">${esc(it.trans)}</textarea>` : ''}</div>`).join('') +
     `<select class="pri" style="width:100%" onchange="addIt(this.value)"><option value="">+ Adaugă melodie…</option>${db.songs.map(s => `<option value="${s.id}">${esc(s.title)}</option>`).join('')}</select>
      <div class="row" style="margin-top:24px"><button style="flex:1" onclick="renSet()">✎ Nume set</button><button class="dan" style="flex:1" onclick="delSet()">Șterge setul</button></div>`;
-  return `${topBar(esc(st.name), e)}${e ? edit : view}`;
+  return `${topBar(esc(st.name), e)}${e ? edit : `<div class="secs">${view}</div>`}`;
 }
 const its = () => set(ui.id).items;
 function mvIt(k, d){ const a = its(), j = k + d; if (j < 0 || j >= a.length) return; [a[k], a[j]] = [a[j], a[k]]; upd(); }
