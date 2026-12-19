@@ -1,33 +1,22 @@
-# Drum Prompter – teleprompter pentru tobar
+# Drum Prompter – fișă de memorie pentru tobe
 
 Fișiere: `index.html`, `manifest.json`, `sw.js`, `icon-180/192/512.png`. Fără build, fără dependențe.
 
-## Cum scrii indicațiile
-Una pe linie, numărul = măsura de la care începe:
-```
-1 Intro – doar hi-hat
-3 Ritm de bază
-11 FILL pe tom-uri
-12 REFREN – ride + crash pe 1
-```
-- `11.3 Crash` = măsura 11, bătaia 3
-- `0:32 Refren` = la secunda 32 (se transformă în bătăi la BPM-ul melodiei, deci se adaptează și el la tempo)
-
-## Pe scenă
-▶ pornește (cu count-in de o măsură dacă e activ). Cu 3 bătăi înainte de o schimbare apare 3…2…1 mare.
-−5/−1/+1/+5 și **Tap** schimbă tempo-ul pe loc; −1 m / +1 m și ⏮/⏭ sar măsuri/secțiuni fără să piardă bătaia.
+## Cum se folosește
+- **Melodii**: „+ Melodie” → scrii titlul; primește automat Strofa 1, Fill, Refren, Fill, Strofa 2.
+- Ecranul melodiei arată toate secțiunile una sub alta. **✎ Editează** ca să schimbi:
+  - **Strofă / Refren / Bridge / Intro / Coda**: alegi un ritm din listă și aprinzi instrumentele folosite (HiHat, Snare, Kick, Ramă, Tom1–3, Crash, Ride). ▶ cântă ritmul în buclă cu instrumentele aprinse (Ride ține locul lui HiHat, Ramă poate ține locul lui Snare), ▶ din nou = stop.
+  - **Fill**: apeși instrumentele în ordine (ex. Snare Snare Tom1 Tom3 Crash); „⌫ Ultima” / „Golește”; optimi sau șaisprezecimi. ▶ cântă fill-ul o dată.
+  - **Notiță**: doar text. Orice secțiune are și o notiță opțională.
+  - ↑ ↓ mută, ✎ redenumește, 🗑 șterge; „+ Adaugă secțiune…” jos.
+  - Tempo preview (BPM) e doar pentru ▶.
+- **Seturi** (listă de concert): „+ Set” → adaugi melodii în ordine și scrii trecerea dintre ele. Ecranul setului arată tot concertul pe un singur ecran.
+- **Export backup / Import**: mută datele pe alt device.
 
 ## Pe iPhone
-Aplicația trebuie să fie pe un link **https** (altfel nu merge ca aplicație și nici offline). Cel mai simplu, gratuit – GitHub Pages:
-1. Pe github.com → **New repository** (ex. `tobe`), Public.
-2. **Add file → Upload files** → trage toate fișierele din acest folder → Commit.
-3. **Settings → Pages** → Source: *Deploy from a branch*, Branch: `main` / root → Save.
-4. După ~1 minut: `https://<utilizator>.github.io/tobe/`
-5. Pe iPhone, în **Safari**: deschide linkul → butonul Share → **Add to Home Screen**.
+Aplicația trebuie să fie pe un link **https**. Pe GitHub Pages: repository public → urci toate fișierele → Settings → Pages → branch `main` / root. După ce ai linkul, îl deschizi pe iPhone în **Safari** → Share → **Add to Home Screen**.
 
-Alternativ: Netlify Drop (app.netlify.com/drop) – tragi folderul în pagină și primești un link.
-
-Note iPhone:
-- Dacă nu se aude metronomul: scoate telefonul de pe **silențios** (comutatorul lateral taie sunetul web).
-- Ecranul ține aprins singur pe iOS recente; dacă tot se stinge: Setări → Ecran și luminozitate → Blocare automată → Niciodată.
-- Datele stau pe telefon. Folosește **Export backup** ca să le muți (și **Import** pe celălalt device). Datele din Safari și din aplicația de pe Home Screen sunt separate.
+Note:
+- Dacă nu se aude nimic la ▶, scoate telefonul de pe **silențios** (comutatorul lateral taie sunetul paginilor web).
+- Datele stau doar pe telefon, iar cele din Safari și cele din aplicația de pe Home Screen sunt separate. Folosește Export/Import ca să le muți.
+- După un update, închide și redeschide aplicația o dată ca să ia versiunea nouă.
