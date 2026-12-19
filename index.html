@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Drum Prompter</title>
+<meta name="theme-color" content="#111111">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Tobe">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#111;--card:#1d1d1d;--line:#333;--fg:#f2f2f2;--mut:#9a9a9a;--acc:#ffc400;--ok:#2ecc71;--red:#ff3b30}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.35 -apple-system,system-ui,Segoe UI,Roboto,sans-serif}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button,input,textarea,select{font:inherit;color:inherit}
+button{background:#2a2a2a;border:1px solid #444;border-radius:12px;padding:12px 14px;min-height:48px;cursor:pointer;touch-action:manipulation}
+button:active{background:#444}
+button.pri{background:var(--acc);color:#000;border-color:var(--acc);font-weight:700}
+button.dan{color:var(--red)}
+input,textarea{width:100%;background:#0b0b0b;border:1px solid #444;border-radius:10px;padding:12px}
+textarea{min-height:240px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:15px}
+label{display:block;color:var(--mut);font-size:14px;margin:12px 0 4px}
+.view{display:none;padding:14px;max-width:720px;margin:0 auto}
+.view.on{display:block}
+h1{font-size:24px;margin:6px 0 14px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row>*{flex:1}
+.song{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px;display:flex;gap:10px;align-items:center}
+.song .t{flex:1;min-width:0}
+.song .t b{display:block;font-size:19px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.song .t small{color:var(--mut)}
+.song button{flex:0 0 auto}
+.play-btn{width:64px;height:64px;border-radius:50%;font-size:26px}
+.hint{color:var(--mut);font-size:14px}
+.prev{background:#0b0b0b;border-radius:10px;padding:8px 10px;font-size:14px;color:var(--mut);margin-top:6px}
+.prev div{padding:2px 0}.prev b{color:var(--acc)}
+.err{color:var(--red)}
+/* PLAY */
+#play{padding:0;max-width:none;height:100vh;height:100dvh;flex-direction:column}
+#play.on{display:flex}
+.ptop{display:flex;align-items:center;gap:10px;padding:8px 12px}
+.ptop .ttl{flex:1;font-weight:700;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pos{font-variant-numeric:tabular-nums;font-size:22px;font-weight:700;color:var(--acc)}
+.stage{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:10px 16px;transition:background .08s;position:relative;min-height:0}
+.dots{display:flex;gap:12px;margin-bottom:14px}
+.dots i{width:22px;height:22px;border-radius:50%;background:#333;display:block}
+.dots i.on{background:var(--fg)}.dots i.on.one{background:var(--acc)}
+#cur{font-size:clamp(34px,10vw,84px);font-weight:800;line-height:1.1;word-break:break-word}
+#cd{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
+#cd .n{font-size:min(55vw,45vh);font-weight:900;line-height:1}
+#cd .w{font-size:clamp(22px,6vw,44px);font-weight:800;padding:0 16px}
+.stage.cd #cur,.stage.cd .dots{visibility:hidden}
+.stage.cd #cd{display:flex}
+.c3{background:#806000}.c2{background:#a04a00}.c1{background:#b0100a}
+.next{padding:10px 16px;background:#191919;border-top:1px solid var(--line);font-size:clamp(18px,4.5vw,30px)}
+.next .lab{color:var(--mut);font-size:15px}
+.next .in{color:var(--acc);font-weight:700}
+.ctr{padding:8px 10px calc(8px + env(safe-area-inset-bottom));display:grid;gap:8px;background:#151515}
+.ctr .row button{padding:8px 4px;font-size:18px}
+.bpm{font-size:26px;font-weight:800;text-align:center;flex:1.3;font-variant-numeric:tabular-nums}
+.bpm small{display:block;font-size:12px;color:var(--mut);font-weight:400}
+#pp{font-size:30px;flex:1.5}
+.tg.on{background:var(--ok);color:#000;border-color:var(--ok)}
+</style>
+</head>
+<body>
+
+<!-- LISTA -->
+<section id="list" class="view on">
+  <h1>🥁 Melodii <button class="pri" onclick="edit()">+ Adaugă</button></h1>
+  <div id="songs"></div>
+  <div class="row" style="margin-top:18px">
+    <button onclick="exportJson()">⬇️ Export backup</button>
+    <button onclick="document.getElementById('imp').click()">⬆️ Import</button>
+    <input type="file" id="imp" accept=".json,application/json" hidden onchange="importJson(this)">
+  </div>
+  <p class="hint">Datele stau doar pe acest dispozitiv. Fă export ca să le muți pe alt telefon.</p>
+</section>
+
+<!-- EDITARE -->
+<section id="edit" class="view">
+  <h1><span id="etitle">Melodie</span> <button onclick="show('list')">✕</button></h1>
+  <label>Titlu</label><input id="f_title" placeholder="ex. Highway Song">
+  <label>Artist</label><input id="f_artist">
+  <div class="row">
+    <div><label>BPM</label><input id="f_bpm" type="number" inputmode="numeric" min="30" max="300"></div>
+    <div><label>Măsura</label><input id="f_sig" placeholder="4/4"></div>
+  </div>
+  <label>Link YouTube (opțional)</label><input id="f_yt" type="url" placeholder="https://youtu.be/...">
+  <label>Indicații — una pe linie: <b>măsura</b> + text (sau <b>m:ss</b> + text)</label>
+  <textarea id="f_cues" oninput="preview()" spellcheck="false"></textarea>
+  <p class="hint"><code>11 FILL</code> = de la măsura 11 · <code>11.3 Crash</code> = măsura 11, bătaia 3 · <code>0:32 Refren</code> = la 32 sec (convertit la BPM-ul melodiei, deci merge și la alt tempo).</p>
+  <div id="prev" class="prev"></div>
+  <div class="row" style="margin-top:16px">
+    <button class="dan" id="delBtn" onclick="del()">Șterge</button>
+    <button class="pri" onclick="save()">Salvează</button>
+  </div>
+</section>
+
+<!-- PLAY -->
+<section id="play" class="view">
+  <div class="ptop">
+    <button onclick="stopPlay()">✕</button>
+    <div class="ttl" id="pt"></div>
+    <div class="pos" id="pos">–</div>
+  </div>
+  <div class="stage" id="stage">
+    <div class="dots" id="dots"></div>
+    <div id="cur"></div>
+    <div id="cd"><div class="n" id="cdn"></div><div class="w" id="cdw"></div></div>
+  </div>
+  <div class="next"><span class="lab">Urmează: </span><span id="nx"></span> <span class="in" id="nin"></span></div>
+  <div class="ctr">
+    <div class="row">
+      <button onclick="bpmAdd(-5)">−5</button><button onclick="bpmAdd(-1)">−1</button>
+      <div class="bpm"><span id="bpmv">120</span><small id="bpmo">BPM</small></div>
+      <button onclick="bpmAdd(1)">+1</button><button onclick="bpmAdd(5)">+5</button>
+      <button onclick="tap()">Tap</button>
+    </div>
+    <div class="row">
+      <button onclick="jumpCue(-1)" title="Secțiunea anterioară">⏮</button>
+      <button onclick="jump(-1)">−1 m</button>
+      <button id="pp" class="pri" onclick="toggle()">▶</button>
+      <button onclick="jump(1)">+1 m</button>
+      <button onclick="jumpCue(1)" title="Secțiunea următoare">⏭</button>
+    </div>
+    <div class="row">
+      <button id="tMet" class="tg" onclick="tog('met')">🔊 Metronom</button>
+      <button id="tCi" class="tg" onclick="tog('ci')">Count-in 1 m</button>
+      <button onclick="restart()">↺ De la 0</button>
+    </div>
+    <div class="hint" id="wl" style="text-align:center"></div>
+  </div>
+</section>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const KEY = 'drumPrompter.v1';
+
+const DEMO = {id:'demo', title:'Exemplu – Rock 4/4', artist:'Demo', bpm:120, sig:'4/4', yt:'',
+cues:`1 Intro – doar hi-hat, numărăm 4
+3 Ritm de bază (rock simplu)
+11 FILL pe tom-uri
+12 STROFĂ – ritm de bază, hi-hat închis
+20 FILL scurt pe toba mică
+21 REFREN – ride + crash pe 1
+29 FILL pe tom-uri
+30 STROFA 2 – ca prima
+38 FILL + crash
+39 REFREN final – ride
+47 Oprire pe 1 – crash + choke`};
+
+let db = load();
+function load(){
+  try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && Array.isArray(d.songs)) return d; } catch(e){}
+  return {songs:[DEMO], met:true, ci:true};
+}
+function persist(){ localStorage.setItem(KEY, JSON.stringify(db)); }
+
+function show(v){ document.querySelectorAll('.view').forEach(e => e.classList.toggle('on', e.id === v)); window.scrollTo(0,0); }
+
+function beatsPerBar(sig){ const n = parseInt(sig); return n > 0 && n < 33 ? n : 4; }
+
+// "11 text" / "11.3 text" / "0:32 text" -> [{pos (bătăi de la 0), label, text}]
+function parseCues(txt, bpm, bpb){
+  const out = [];
+  for (const raw of (txt||'').split('\n')){
+    const l = raw.trim(); if (!l) continue;
+    let m = l.match(/^(\d+):(\d{1,2})\s*[-–:]?\s*(.*)$/);
+    if (m){ const sec = +m[1]*60 + +m[2]; const pos = Math.round(sec*bpm/60);
+      out.push({pos, label:m[1]+':'+m[2], text:m[3]||'…'}); continue; }
+    m = l.match(/^(\d+)(?:\.(\d+))?\s*[-–:]?\s+(.*)$/) || l.match(/^(\d+)(?:\.(\d+))?$/);
+    if (m){ const bar = Math.max(1,+m[1]), bt = m[2] ? Math.max(1,+m[2]) : 1;
+      out.push({pos:(bar-1)*bpb + (bt-1), label:'m '+m[1]+(m[2]?'.'+m[2]:''), text:m[3]||'…'}); continue; }
+    out.push({err:l});
+  }
+  return out.filter(c => !c.err).sort((a,b) => a.pos-b.pos).concat(out.filter(c => c.err));
+}
+
+/* ---------- LISTA ---------- */
+function renderList(){
+  $('songs').innerHTML = db.songs.length ? db.songs.map((s,i) => `
+    <div class="song">
+      <button class="play-btn pri" onclick="startSong(${i})" aria-label="Play">▶</button>
+      <div class="t" onclick="edit(${i})"><b>${esc(s.title||'(fără titlu)')}</b>
+        <small>${esc(s.artist||'')} · ${s.bpm} BPM · ${esc(s.sig||'4/4')}</small></div>
+      ${s.yt ? `<a href="${esc(s.yt)}" target="_blank" rel="noopener"><button>YT</button></a>` : ''}
+      <button onclick="edit(${i})">✎</button>
+    </div>`).join('') : '<p class="hint">Nicio melodie. Apasă „+ Adaugă”.</p>';
+}
+
+/* ---------- EDITARE ---------- */
+let editing = -1;
+function edit(i){
+  editing = i ?? -1;
+  const s = i != null ? db.songs[i] : {title:'',artist:'',bpm:120,sig:'4/4',yt:'',cues:'1 Intro\n5 Strofă\n13 Refren'};
+  $('etitle').textContent = i != null ? 'Editează' : 'Melodie nouă';
+  $('f_title').value = s.title; $('f_artist').value = s.artist; $('f_bpm').value = s.bpm;
+  $('f_sig').value = s.sig; $('f_yt').value = s.yt; $('f_cues').value = s.cues;
+  $('delBtn').style.display = i != null ? '' : 'none';
+  preview(); show('edit');
+}
+function preview(){
+  const bpm = +$('f_bpm').value || 120, bpb = beatsPerBar($('f_sig').value);
+  const cs = parseCues($('f_cues').value, bpm, bpb);
+  $('prev').innerHTML = cs.map(c => c.err ? `<div class="err">⚠ nerecunoscut: ${esc(c.err)}</div>`
+    : `<div><b>măs. ${Math.floor(c.pos/bpb)+1}.${c.pos%bpb+1}</b> ${esc(c.text)}</div>`).join('') || 'Scrie indicațiile mai sus.';
+}
+function save(){
+  const s = {id: editing >= 0 ? db.songs[editing].id : Date.now().toString(36),
+    title:$('f_title').value.trim() || 'Fără titlu', artist:$('f_artist').value.trim(),
+    bpm: Math.min(300, Math.max(30, +$('f_bpm').value || 120)), sig:$('f_sig').value.trim() || '4/4',
+    yt:$('f_yt').value.trim(), cues:$('f_cues').value};
+  if (editing >= 0) db.songs[editing] = s; else db.songs.push(s);
+  persist(); renderList(); show('list');
+}
+function del(){
+  if (editing < 0 || !confirm('Ștergi melodia „' + db.songs[editing].title + '”?')) return;
+  db.songs.splice(editing,1); persist(); renderList(); show('list');
+}
+
+/* ---------- EXPORT / IMPORT ---------- */
+function exportJson(){
+  const blob = new Blob([JSON.stringify({app:'drum-prompter', songs:db.songs}, null, 2)], {type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'tobe-backup-' + new Date().toISOString().slice(0,10) + '.json'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+function importJson(inp){
+  const f = inp.files[0]; if (!f) return;
+  f.text().then(t => {
+    const d = JSON.parse(t); const arr = Array.isArray(d) ? d : d.songs;
+    if (!Array.isArray(arr)) throw 0;
+    const replace = confirm(`Am găsit ${arr.length} melodii.\nOK = înlocuiește lista\nCancel = adaugă la listă`);
+    const clean = arr.map(s => ({id:s.id||Math.random().toString(36).slice(2), title:s.title||'', artist:s.artist||'',
+      bpm:+s.bpm||120, sig:s.sig||'4/4', yt:s.yt||'', cues:s.cues||''}));
+    db.songs = replace ? clean : db.songs.concat(clean); persist(); renderList();
+  }).catch(() => alert('Fișier invalid.')).finally(() => inp.value = '');
+}
+
+/* ---------- PLAY ---------- */
+let P = null, ac = null, timer = null, raf = 0, wakeLock = null;
+
+function startSong(i){
+  const s = db.songs[i], bpb = beatsPerBar(s.sig);
+  P = {s, bpb, bpm:s.bpm, cues:parseCues(s.cues, s.bpm, bpb).filter(c => !c.err),
+       cur:null, next:0, nextT:0, q:[], playing:false, taps:[]};
+  $('pt').textContent = s.title;
+  $('dots').innerHTML = '<i></i>'.repeat(Math.min(bpb, 12));
+  restart(); show('play'); updUI();
+}
+function restart(){
+  pause(); P.cur = null; P.next = db.ci ? -P.bpb : 0; P.q = []; draw();
+}
+function toggle(){ P.playing ? pause() : play(); }
+function play(){
+  ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+  ac.resume();
+  P.nextT = ac.currentTime + 0.1; P.q = []; P.playing = true;
+  timer = setInterval(sched, 25); sched();
+  cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
+  lockScreen(); updUI();
+}
+function pause(){
+  if (!P) return;
+  P.playing = false; clearInterval(timer); cancelAnimationFrame(raf);
+  if (P.cur != null) P.next = P.cur + 1;
+  P.q = []; updUI();
+}
+function stopPlay(){ pause(); releaseLock(); show('list'); }
+
+// Programează bătăile cu ceasul audio (precis) puțin în avans.
+function sched(){
+  while (P.nextT < ac.currentTime + 0.12){
+    if (db.met || P.next < 0) click(P.nextT, ((P.next % P.bpb) + P.bpb) % P.bpb === 0);
+    P.q.push({i:P.next, t:P.nextT});
+    P.nextT += 60 / P.bpm; P.next++;
+  }
+}
+function click(t, accent){
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.frequency.value = accent ? 1800 : 1100;
+  g.gain.setValueAtTime(accent ? 0.9 : 0.5, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + 0.06);
+}
+function loop(){
+  let changed = false;
+  while (P.q.length && P.q[0].t <= ac.currentTime){ P.cur = P.q.shift().i; changed = true; }
+  if (changed) draw();
+  raf = requestAnimationFrame(loop);
+}
+
+function draw(){
+  const {cur, bpb, cues} = P, st = $('stage');
+  st.className = 'stage';
+  const dots = $('dots').children;
+  for (let k = 0; k < dots.length; k++){
+    const b = cur == null ? -1 : ((cur % bpb) + bpb) % bpb;
+    dots[k].className = (k === b ? 'on' : '') + (k === 0 ? ' one' : '');
+  }
+  if (cur == null){
+    $('pos').textContent = '–'; $('cur').textContent = 'Apasă ▶ când începe trupa';
+    const c0 = cues[0]; $('nx').textContent = c0 ? c0.text : '—'; $('nin').textContent = '';
+    return;
+  }
+  if (cur < 0){ // count-in
+    const n = cur + bpb + 1;
+    $('pos').textContent = 'count-in';
+    st.classList.add('cd', n === bpb ? 'c1' : n === bpb - 1 ? 'c2' : 'c3');
+    $('cdn').textContent = n; $('cdw').textContent = cues[0] ? cues[0].text : '';
+    $('nx').textContent = cues[0] ? cues[0].text : '—'; $('nin').textContent = '';
+    return;
+  }
+  $('pos').textContent = (Math.floor(cur / bpb) + 1) + ' : ' + (cur % bpb + 1);
+  let ci = -1; for (let k = 0; k < cues.length; k++) if (cues[k].pos <= cur) ci = k;
+  const c = cues[ci], n = cues[ci + 1];
+  $('cur').textContent = c ? c.text : '…';
+  if (n){
+    const left = n.pos - cur;
+    $('nx').textContent = n.text;
+    const bars = left / bpb, sec = Math.round(left * 60 / P.bpm);
+    $('nin').textContent = '— în ' + (Number.isInteger(bars) ? bars : bars.toFixed(1)) + (bars === 1 ? ' măsură' : ' măsuri') + ' / ' + sec + ' s';
+    if (left <= 3){ st.classList.add('cd', 'c' + left); $('cdn').textContent = left; $('cdw').textContent = '→ ' + n.text; }
+  } else { $('nx').textContent = 'final'; $('nin').textContent = ''; }
+}
+
+function bpmAdd(d){ setBpm(P.bpm + d); }
+function setBpm(v){ P.bpm = Math.min(300, Math.max(30, Math.round(v))); updUI(); }
+function tap(){
+  const t = performance.now(), ts = P.taps.filter(x => t - x < 2500); ts.push(t); P.taps = ts.slice(-5);
+  if (P.taps.length >= 3){ const d = (P.taps[P.taps.length-1] - P.taps[0]) / (P.taps.length - 1); setBpm(60000 / d); }
+}
+// Sare cu măsuri întregi păstrând faza bătăii (rămâne pe beat cu trupa).
+function shift(delta){
+  if (P.cur == null){ P.next = Math.max(0, P.next + delta); P.cur = P.next; P.next++; draw(); return; }
+  if (P.cur >= 0 && P.cur + delta < 0) delta = -P.cur;
+  P.cur += delta; P.next += delta; P.q.forEach(x => x.i += delta); draw();
+}
+function jump(bars){ shift(bars * P.bpb); }
+function jumpCue(dir){
+  const cur = Math.max(0, P.cur ?? 0), barStart = cur - cur % P.bpb;
+  const t = dir > 0 ? P.cues.find(c => c.pos > cur) : [...P.cues].reverse().find(c => c.pos < barStart);
+  const target = t ? t.pos : (dir > 0 ? cur : 0);
+  shift((target - target % P.bpb) - barStart);
+}
+function tog(k){ db[k] = !db[k]; persist(); updUI(); if (k === 'ci' && P.cur == null) restart(); }
+function updUI(){
+  $('bpmv').textContent = P.bpm;
+  $('bpmo').textContent = P.bpm === P.s.bpm ? 'BPM' : 'original ' + P.s.bpm;
+  $('pp').textContent = P.playing ? '⏸' : '▶';
+  $('tMet').classList.toggle('on', !!db.met); $('tCi').classList.toggle('on', !!db.ci);
+}
+
+/* ---------- WAKE LOCK ---------- */
+async function lockScreen(){
+  try {
+    if ('wakeLock' in navigator){ if (!wakeLock) wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => wakeLock = null); $('wl').textContent = ''; }
+    else $('wl').textContent = 'Ecranul se poate stinge: Setări → Ecran → Blocare automată → Niciodată.';
+  } catch(e){ $('wl').textContent = 'Nu pot ține ecranul aprins — pune Blocare automată pe „Niciodată”.'; }
+}
+function releaseLock(){ wakeLock?.release(); wakeLock = null; }
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && P?.playing) lockScreen();
+});
+
+renderList();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
