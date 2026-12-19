@@ -9,7 +9,7 @@ Fișiere: `index.html`, `manifest.json`, `sw.js`, `icon-180/192/512.png`. Fără
     - Alegi un ritm gata făcut (Rock simplu, Rock cu ride, Baladă, Doar hi-hat, Tobe mari, Disco, Shuffle) ca punct de pornire, apoi îl modifici.
     - Optimi (8) / Șaisprezecimi (16), 1 sau 2 măsuri, „Golește gridul”. La 16 pași gridul se derulează orizontal.
     - ▶ cântă gridul în buclă, iar coloana care sună e marcată. ▶ din nou = stop.
-    - În vizualizare vezi dintr-o privire instrumentele folosite (chip-urile aprinse). „▦ Grid” arată gridul (doar citire) când repeți.
+- **Vizualizare compactă** (melodie și set): fiecare secțiune e un singur rând – nume + rezumat (ex. „HH·SN·K — Rock”, fill-ul „SN SN T1 T3 CR”, 📝 începutul notiței) și un ▶ mic care cântă fără să deschidă rândul. Atingi rândul ca să vezi detaliile (instrumente, notița întreagă, gridul doar cu rândurile folosite). Atingi din nou și se pliază. „Extinde tot / Pliază tot” e sus. O melodie de ~7 secțiuni încape pe ecranul iPhone-ului fără scroll.
   - **Fill**: apeși instrumentele în ordine (ex. Snare Snare Tom1 Tom3 Crash); „⌫ Ultima” / „Golește”; optimi sau șaisprezecimi. ▶ cântă fill-ul o dată.
   - **Notiță**: doar text. Orice secțiune are și o notiță opțională.
   - ↑ ↓ mută, ✎ redenumește, 🗑 șterge; „+ Adaugă secțiune…” jos.

@@ -47,7 +47,22 @@ main{max-width:720px;margin:0 auto;padding:12px}
 .trans{border:2px dashed #555;border-radius:12px;padding:10px 12px;margin:4px 0 14px;color:#ddd;font-size:18px}
 .trans::before{content:"↓ Trecere: ";color:var(--acc);font-weight:700}
 .song-h{font-size:26px;font-weight:800;margin:18px 0 8px;color:var(--acc)}
-.sh button.on{background:#444;border-color:#888}
+/* vizualizare compactă */
+.top{margin:0 0 8px}.top h1{font-size:18px;white-space:nowrap}.top button{min-height:38px;padding:6px 11px;font-size:15px}
+.cmp{padding:0;margin-bottom:5px;border-radius:9px;border-left-width:5px}
+.cr{display:flex;align-items:center;gap:8px;padding:3px 5px 3px 9px;min-height:44px;cursor:pointer}
+.cm{flex:1;min-width:0}
+.l1{display:flex;gap:8px;align-items:baseline;white-space:nowrap;overflow:hidden}
+.l1 b{font-size:15px;flex:0 0 auto}
+.sum{font-size:13px;color:#c8c8c8;overflow:hidden;text-overflow:ellipsis}
+.l2{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.play.sm{width:38px;height:38px;min-height:38px;font-size:14px}
+.det{padding:0 9px 8px}
+.cmp .chip{padding:3px 8px;min-height:0;font-size:12px}
+.cmp .hit{font-size:13px;padding:3px 7px}
+.cmp .rh{font-size:14px}.cmp .note{font-size:15px}
+.song-h{font-size:17px;margin:12px 0 5px}
+.trans{font-size:13px;padding:4px 10px;margin:2px 0 8px;border-width:1px}
 .gw{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:10px 0 4px}
 .grid{display:grid;grid-template-columns:50px repeat(var(--n),minmax(30px,1fr));gap:3px 2px}
 .grid .lab{position:sticky;left:0;z-index:1;background:var(--card);font-size:12px;color:#bbb;display:flex;align-items:center}
@@ -77,13 +92,13 @@ const TYPES = ['Strofă','Refren','Fill','Bridge','Intro','Coda','Notiță'];
 const BEAT = ['Strofă','Refren','Bridge','Intro','Coda'];
 // Ritmuri gata făcute = punct de pornire pentru grid. O măsură, 8 optimi (Shuffle: 16 șaisprezecimi).
 const R = {
-  rock:    {n:'Rock simplu (8th)', g:{hh:'xxxxxxxx', sn:'..x...x.', k:'x...xx..'}},
-  rockride:{n:'Rock cu ride', g:{ri:'xxxxxxxx', sn:'..x...x.', k:'x...xx..', cr:'x.......'}},
-  ballad:  {n:'Baladă / lent', g:{hh:'xxxxxxxx', rim:'....x...', k:'x....x..'}},
-  hh:      {n:'Doar hi-hat', g:{hh:'xxxxxxxx'}},
-  toms:    {n:'Tobe mari (fără hi-hat)', g:{k:'x..xx...', sn:'..x...x.', t3:'x.x.x.x.', t2:'.x.....x'}},
-  disco:   {n:'Disco / four-on-the-floor', g:{hh:'xxxxxxxx', sn:'..x...x.', k:'x.x.x.x.'}},
-  shuffle: {n:'Shuffle', st:16, g:{hh:'x..xx..xx..xx..x', sn:'....x.......x...', k:'x.......x.....x.'}},
+  rock:    {n:'Rock simplu (8th)', s:'Rock', g:{hh:'xxxxxxxx', sn:'..x...x.', k:'x...xx..'}},
+  rockride:{n:'Rock cu ride', s:'Rock ride', g:{ri:'xxxxxxxx', sn:'..x...x.', k:'x...xx..', cr:'x.......'}},
+  ballad:  {n:'Baladă / lent', s:'Baladă', g:{hh:'xxxxxxxx', rim:'....x...', k:'x....x..'}},
+  hh:      {n:'Doar hi-hat', s:'Doar HH', g:{hh:'xxxxxxxx'}},
+  toms:    {n:'Tobe mari (fără hi-hat)', s:'Tobe mari', g:{k:'x..xx...', sn:'..x...x.', t3:'x.x.x.x.', t2:'.x.....x'}},
+  disco:   {n:'Disco / four-on-the-floor', s:'Disco', g:{hh:'xxxxxxxx', sn:'..x...x.', k:'x.x.x.x.'}},
+  shuffle: {n:'Shuffle', s:'Shuffle', st:16, g:{hh:'x..xx..xx..xx..x', sn:'....x.......x...', k:'x.......x.....x.'}},
 };
 /* ---------- GRID ---------- */
 // x.steps = pași pe măsură (8|16), x.bars = 1|2, x.grid = {instrument: 'x..x....'} (doar rândurile cu lovituri)
@@ -242,14 +257,43 @@ function addSong(){ const t = prompt('Titlul melodiei:'); if (!t?.trim()) return
 function addSet(){ const t = prompt('Numele setului:'); if (!t?.trim()) return; const s = {id:uid(), name:t.trim(), items:[]}; db.sets.push(s); save(); go('set', s.id, true); }
 
 /* ---------- SECȚIUNI ---------- */
+/* ---------- VIZUALIZARE COMPACTĂ: un rând pe secțiune, atingi = detalii ---------- */
+const openS = new Set(); // secțiuni extinse (nu se salvează)
+const AB = {hh:'HH', sn:'SN', k:'K', rim:'RM', t1:'T1', t2:'T2', t3:'T3', cr:'CR', ri:'RD'};
+function summary(x){
+  if (BEAT.includes(x.type)) return (INST.filter(([i]) => x.grid[i]).map(([i]) => AB[i]).join('·') + (x.rhythm ? ' — ' + R[x.rhythm].s : '')) || '(gol)';
+  if (x.type === 'Fill') return x.hits.map(h => AB[h]).join(' ') + (x.hits.length ? (x.speed == 16 ? '  ·1/16' : '  ·1/8') : '(gol)');
+  return (x.note || '').split('\n')[0];
+}
+function vRow(sg, x){
+  const open = openS.has(x.id), note = x.type !== 'Notiță' && x.note ? x.note.split('\n')[0] : '';
+  let det = '';
+  if (open){
+    if (BEAT.includes(x.type)) det = `${x.rhythm ? `<div class="rh">${esc(R[x.rhythm].n)}</div>` : ''}<div class="chips">${INST.map(([i, n]) => `<span class="chip ${x.grid[i] ? 'on' : ''}">${n}</span>`).join('')}</div>${vGrid(x)}`;
+    else if (x.type === 'Fill') det = `<div class="chips">${x.hits.map(h => `<span class="hit">${INAME[h]}</span>`).join('') || '<span class="hint">(gol)</span>'}</div>`;
+    if (x.note) det += `<div class="note">${esc(x.note)}</div>`;
+  }
+  return `<div class="sec cmp T-${x.type}"><div class="cr" onclick="togOpen('${x.id}')">
+      <div class="cm"><div class="l1"><b>${esc(x.name)}</b><span class="sum">${esc(summary(x))}</span></div>${note && !open ? `<div class="l2">📝 ${esc(note)}</div>` : ''}</div>
+      ${x.type === 'Notiță' ? '' : `<button class="play sm" data-pl="${x.id}" onclick="event.stopPropagation();pl('${sg.id}','${x.id}')">▶</button>`}</div>
+    ${open ? `<div class="det">${det}</div>` : ''}</div>`;
+}
+function togOpen(id){ openS.has(id) ? openS.delete(id) : openS.add(id); render(); }
+const viewSecs = () => ui.view === 'song' ? cur().sections : set(ui.id).items.flatMap(i => song(i.song)?.sections || []);
+const allOpen = () => viewSecs().every(x => openS.has(x.id));
+function togAll(){ const all = allOpen(); viewSecs().forEach(x => all ? openS.delete(x.id) : openS.add(x.id)); render(); }
+const topBar = (title, e) => `<div class="top"><button onclick="go('home')">←</button><h1>${title}</h1>
+    ${e ? '' : `<button onclick="togAll()">${allOpen() ? 'Pliază tot' : 'Extinde tot'}</button>`}
+    <button class="${e ? 'pri' : ''}" onclick="ui.edit=!ui.edit;stopPlay();render()">${e ? '✓ Gata' : '✎'}</button></div>`;
+
 function vSec(sg, x, edit, k){
-  const head = edit ? `<div class="sh"><b>${esc(x.name)}</b>
+  if (!edit) return vRow(sg, x);
+  const head = `<div class="sh"><b>${esc(x.name)}</b>
       <button onclick="mv(${k},-1)">↑</button><button onclick="mv(${k},1)">↓</button>
-      <button onclick="ren(${k})">✎</button><button class="dan" onclick="delSec(${k})">🗑</button></div>`
-    : `<div class="sh"><b>${esc(x.name)}</b>${BEAT.includes(x.type) ? `<button class="${openG.has(x.id) ? 'on' : ''}" onclick="togGrid('${x.id}')">▦ Grid</button>` : ''}${x.type === 'Notiță' ? '' : `<button class="play" data-pl="${x.id}" onclick="pl('${sg.id}','${x.id}')">▶</button>`}</div>`;
+      <button onclick="ren(${k})">✎</button><button class="dan" onclick="delSec(${k})">🗑</button></div>`;
   let body = '';
   if (BEAT.includes(x.type)){
-    body = edit ? `<div class="row" style="margin-top:8px"><select style="flex:1;min-width:0" onchange="setRh(${k},this.value)">
+    body = `<div class="row" style="margin-top:8px"><select style="flex:1;min-width:0" onchange="setRh(${k},this.value)">
           <option value="" ${x.rhythm ? '' : 'selected'}>Ritm propriu (alege un preset…)</option>
           ${Object.entries(R).map(([id, r]) => `<option value="${id}" ${id === x.rhythm ? 'selected' : ''}>${r.n}</option>`).join('')}</select>
         <button class="play" data-pl="${x.id}" onclick="pl('${sg.id}','${x.id}')">▶</button></div>
@@ -257,9 +301,7 @@ function vSec(sg, x, edit, k){
           <select onchange="setRes(${k},+this.value,null)"><option value="8" ${x.steps == 8 ? 'selected' : ''}>Optimi (8)</option><option value="16" ${x.steps == 16 ? 'selected' : ''}>Șaisprezecimi (16)</option></select>
           <select onchange="setRes(${k},null,+this.value)"><option value="1" ${x.bars == 1 ? 'selected' : ''}>1 măsură</option><option value="2" ${x.bars == 2 ? 'selected' : ''}>2 măsuri</option></select>
           <button onclick="clrGrid(${k})">Golește gridul</button></div>
-        ${vGrid(x, k)}`
-      : `${x.rhythm ? `<div class="rh">${esc(R[x.rhythm]?.n)}</div>` : ''}<div class="chips">${INST.map(([i, n]) => `<span class="chip ${x.grid[i] ? 'on' : ''}">${n}</span>`).join('')}</div>
-        ${openG.has(x.id) ? vGrid(x) : ''}`;
+        ${vGrid(x, k)}`;
   } else if (x.type === 'Fill'){
     body = `<div class="chips">${x.hits.map(h => `<span class="hit">${INAME[h]}</span>`).join('') || '<span class="hint">(gol)</span>'}${edit ? '' : ` <span class="hint">${x.speed == 16 ? '1/16' : '1/8'}</span>`}</div>` +
       (edit ? `<div class="chips">${INST.map(([i, n]) => `<button class="chip on" onclick="addHit(${k},'${i}')">+ ${n}</button>`).join('')}</div>
@@ -279,15 +321,14 @@ function mv(k, d){ const a = cur().sections, j = k + d; if (j < 0 || j >= a.leng
 function ren(k){ const n = prompt('Nume secțiune:', sec(k).name); if (n?.trim()){ sec(k).name = n.trim(); upd(); } }
 function delSec(k){ if (confirm('Ștergi „' + sec(k).name + '”?')){ cur().sections.splice(k, 1); upd(); } }
 /* ---------- GRID: afișare + editare ---------- */
-const openG = new Set(); // secțiuni cu gridul deschis în vizualizare (nu se salvează)
-function togGrid(id){ openG.has(id) ? openG.delete(id) : openG.add(id); render(); }
 // k dat = editabil. Numerotare 1 & 2 & (8 pași) sau 1 e & a (16 pași).
 function vGrid(x, k){
   const L = LEN(x), per = x.steps / 4, sub = per === 4 ? ['', 'e', '&', 'a'] : ['', '&'];
   const cls = c => `c s${c}${c % per ? '' : ' bt'}${c && c % x.steps === 0 ? ' br' : ''}`;
   let h = `<span class="lab"></span>`;
   for (let c = 0; c < L; c++) h += `<span class="${cls(c)} hd">${c % per ? sub[c % per] : (c % x.steps) / per + 1}</span>`;
-  for (const [i, n] of INST){
+  // read-only: doar rândurile cu lovituri, ca să fie compact
+  for (const [i, n] of INST.filter(([i]) => k != null || x.grid[i])){
     const r = rowOf(x, i);
     h += `<span class="lab">${n}</span>`;
     for (let c = 0; c < L; c++) h += `<span class="${cls(c)}${r[c] === 'x' ? ' on' : ''}"${k != null ? ` onclick="cell(this,${k},'${i}',${c})"` : ''}></span>`;
@@ -320,11 +361,9 @@ function addSec(t){ if (!t) return; cur().sections.push(newSec(t, cur())); upd()
 /* ---------- ECRAN MELODIE ---------- */
 function vSong(){
   const s = cur(), e = ui.edit;
-  return `<div class="top"><button onclick="go('home')">←</button><h1>${esc(s.title)}</h1>
-    <button class="${e ? 'pri' : ''}" onclick="ui.edit=!ui.edit;stopPlay();render()">${e ? '✓ Gata' : '✎ Editează'}</button></div>
+  return `${topBar(`${esc(s.title)} <small class="hint">♩${s.bpm}</small>`, e)}
     ${e ? `<div class="row" style="margin-bottom:12px"><button onclick="renSong()">✎ Titlu</button>
-      <label class="hint">Tempo preview <input type="number" inputmode="numeric" min="40" max="250" value="${s.bpm}" style="width:90px" onchange="cur().bpm=Math.min(250,Math.max(40,+this.value||90));save()"> BPM</label></div>`
-      : `<p class="hint" style="margin-top:-8px">♩ ${s.bpm} BPM (doar pentru ▶)</p>`}
+      <label class="hint">Tempo preview <input type="number" inputmode="numeric" min="40" max="250" value="${s.bpm}" style="width:90px" onchange="cur().bpm=Math.min(250,Math.max(40,+this.value||90));save()"> BPM</label></div>` : ''}
     ${s.sections.map((x, k) => vSec(s, x, e, k)).join('')}
     ${e ? `<select class="pri" style="width:100%" onchange="addSec(this.value)"><option value="">+ Adaugă secțiune…</option>${TYPES.map(t => `<option>${t}</option>`).join('')}</select>
       <button class="dan" style="width:100%;margin-top:24px" onclick="delSong()">Șterge melodia</button>` : ''}`;
@@ -337,15 +376,14 @@ function delSong(){ if (!confirm('Ștergi melodia „' + cur().title + '”?')) 
 function vSet(){
   const st = set(ui.id), e = ui.edit, items = st.items.filter(i => song(i.song));
   const view = items.map((it, n) => { const s = song(it.song);
-    return `<div class="song-h">${n + 1}. ${esc(s.title)} <span class="hint">♩ ${s.bpm}</span></div>${s.sections.map(x => vSec(s, x, false)).join('')}
+    return `<div class="song-h">${n + 1}. ${esc(s.title)} <span class="hint">♩${s.bpm}</span></div>${s.sections.map(x => vSec(s, x, false)).join('')}
       ${it.trans && n < items.length - 1 ? `<div class="trans">${esc(it.trans)}</div>` : ''}`; }).join('') || '<p class="hint">Setul e gol. Apasă ✎ Editează.</p>';
   const edit = st.items.map((it, n) => `<div class="sec"><div class="sh"><b>${n + 1}. ${esc(song(it.song)?.title || '?')}</b>
       <button onclick="mvIt(${n},-1)">↑</button><button onclick="mvIt(${n},1)">↓</button><button class="dan" onclick="delIt(${n})">🗑</button></div>
       ${n < st.items.length - 1 ? `<textarea placeholder="Trecere spre următoarea (ex. 4 pe hi-hat și intrăm)" oninput="set(ui.id).items[${n}].trans=this.value;save()" style="margin-top:8px">${esc(it.trans)}</textarea>` : ''}</div>`).join('') +
     `<select class="pri" style="width:100%" onchange="addIt(this.value)"><option value="">+ Adaugă melodie…</option>${db.songs.map(s => `<option value="${s.id}">${esc(s.title)}</option>`).join('')}</select>
      <div class="row" style="margin-top:24px"><button style="flex:1" onclick="renSet()">✎ Nume set</button><button class="dan" style="flex:1" onclick="delSet()">Șterge setul</button></div>`;
-  return `<div class="top"><button onclick="go('home')">←</button><h1>${esc(st.name)}</h1>
-    <button class="${e ? 'pri' : ''}" onclick="ui.edit=!ui.edit;stopPlay();render()">${e ? '✓ Gata' : '✎ Editează'}</button></div>${e ? edit : view}`;
+  return `${topBar(esc(st.name), e)}${e ? edit : view}`;
 }
 const its = () => set(ui.id).items;
 function mvIt(k, d){ const a = its(), j = k + d; if (j < 0 || j >= a.length) return; [a[k], a[j]] = [a[j], a[k]]; upd(); }
