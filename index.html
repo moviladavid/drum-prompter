@@ -47,6 +47,18 @@ main{max-width:720px;margin:0 auto;padding:12px}
 .trans{border:2px dashed #555;border-radius:12px;padding:10px 12px;margin:4px 0 14px;color:#ddd;font-size:18px}
 .trans::before{content:"↓ Trecere: ";color:var(--acc);font-weight:700}
 .song-h{font-size:26px;font-weight:800;margin:18px 0 8px;color:var(--acc)}
+.sh button.on{background:#444;border-color:#888}
+.gw{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:10px 0 4px}
+.grid{display:grid;grid-template-columns:50px repeat(var(--n),minmax(30px,1fr));gap:3px 2px}
+.grid .lab{position:sticky;left:0;z-index:1;background:var(--card);font-size:12px;color:#bbb;display:flex;align-items:center}
+.grid .c{height:34px;border-radius:5px;background:#2a2a2a}
+.grid .c.bt{background:#3a3a3a}
+.grid .c.br{box-shadow:-3px 0 0 #aaa}
+.grid .c.on{background:var(--c,#ffc400)}
+.grid .c.now{outline:2px solid #fff;outline-offset:-2px;filter:brightness(1.35)}
+.grid .hd{height:22px;background:none!important;text-align:center;font-size:12px;color:#777}
+.grid .hd.bt{color:var(--fg);font-weight:700}
+.grid.ed .c:not(.hd){cursor:pointer}
 .T-Strofă{--c:#4aa3ff}.T-Refren{--c:#ffc400}.T-Fill{--c:#ff5e57}.T-Bridge{--c:#c17bff}.T-Intro,.T-Coda{--c:#34c759}.T-Notiță{--c:#888}
 </style>
 </head>
@@ -63,16 +75,50 @@ const INST = [['hh','HiHat'],['sn','Snare'],['k','Kick'],['rim','Ramă'],['t1','
 const INAME = Object.fromEntries(INST);
 const TYPES = ['Strofă','Refren','Fill','Bridge','Intro','Coda','Notiță'];
 const BEAT = ['Strofă','Refren','Bridge','Intro','Coda'];
-// Un timp de 8 optimi (Shuffle: 12 triolete). c=cinel de timp, s=snare, k=kick, t=tom-uri
+// Ritmuri gata făcute = punct de pornire pentru grid. O măsură, 8 optimi (Shuffle: 16 șaisprezecimi).
 const R = {
-  rock:    {n:'Rock simplu (8th)', st:8, cym:'hh', def:['hh','sn','k'], c:[0,1,2,3,4,5,6,7], k:[0,4,5], s:[2,6]},
-  rockride:{n:'Rock cu ride', st:8, cym:'ri', def:['ri','sn','k','cr'], c:[0,1,2,3,4,5,6,7], k:[0,4,5], s:[2,6]},
-  ballad:  {n:'Baladă / lent', st:8, cym:'hh', snr:'rim', def:['hh','rim','k'], c:[0,1,2,3,4,5,6,7], k:[0,5], s:[4]},
-  hh:      {n:'Doar hi-hat', st:8, cym:'hh', def:['hh'], c:[0,1,2,3,4,5,6,7], k:[], s:[]},
-  toms:    {n:'Tobe mari (fără hi-hat)', st:8, cym:'none', def:['k','sn','t3','t2'], c:[], k:[0,3,4], s:[2,6], t:[0,1,3,4,5,7]},
-  disco:   {n:'Disco / four-on-the-floor', st:8, cym:'hh', def:['hh','sn','k'], c:[0,1,2,3,4,5,6,7], k:[0,2,4,6], s:[2,6]},
-  shuffle: {n:'Shuffle', st:12, cym:'hh', def:['hh','sn','k'], c:[0,2,3,5,6,8,9,11], k:[0,6,7], s:[3,9]},
+  rock:    {n:'Rock simplu (8th)', g:{hh:'xxxxxxxx', sn:'..x...x.', k:'x...xx..'}},
+  rockride:{n:'Rock cu ride', g:{ri:'xxxxxxxx', sn:'..x...x.', k:'x...xx..', cr:'x.......'}},
+  ballad:  {n:'Baladă / lent', g:{hh:'xxxxxxxx', rim:'....x...', k:'x....x..'}},
+  hh:      {n:'Doar hi-hat', g:{hh:'xxxxxxxx'}},
+  toms:    {n:'Tobe mari (fără hi-hat)', g:{k:'x..xx...', sn:'..x...x.', t3:'x.x.x.x.', t2:'.x.....x'}},
+  disco:   {n:'Disco / four-on-the-floor', g:{hh:'xxxxxxxx', sn:'..x...x.', k:'x.x.x.x.'}},
+  shuffle: {n:'Shuffle', st:16, g:{hh:'x..xx..xx..xx..x', sn:'....x.......x...', k:'x.......x.....x.'}},
 };
+/* ---------- GRID ---------- */
+// x.steps = pași pe măsură (8|16), x.bars = 1|2, x.grid = {instrument: 'x..x....'} (doar rândurile cu lovituri)
+const LEN = x => x.steps * x.bars;
+const rowOf = (x, i) => (x.grid[i] || '').padEnd(LEN(x), '.').slice(0, LEN(x));
+// Transformă gridul la altă rezoluție / alt număr de măsuri; numără loviturile care nu mai încap.
+function regrid(x, steps, bars){
+  const g = {}; let lost = 0;
+  for (const [i, r] of Object.entries(x.grid)){
+    let o = '';
+    for (let b = 0; b < bars; b++) for (let s = 0; s < steps; s++){
+      const ss = s * x.steps / steps; o += Number.isInteger(ss) ? (r[(b % x.bars) * x.steps + ss] || '.') : '.';
+    }
+    for (let k = 0; k < r.length; k++) if (r[k] === 'x' && (k >= bars * x.steps || !Number.isInteger((k % x.steps) * steps / x.steps))) lost++;
+    if (o.includes('x')) g[i] = o;
+  }
+  return {g, lost};
+}
+function applyPreset(x, id){
+  const st = R[id].st || 8; if (st > x.steps) x.steps = st;
+  x.rhythm = id; x.grid = regrid({steps:st, bars:1, grid:R[id].g}, x.steps, x.bars).g; return x;
+}
+// Datele v2 (ritm + instrumente aprinse) -> grid, cum le cânta ▶ înainte.
+function migrate(x){
+  const on = new Set(x.inst || []), r = R[x.rhythm] || R.rock, pick = (...c) => c.find(i => on.has(i));
+  const sub = {hh:pick('hh','ri'), ri:pick('ri','hh'), sn:pick('sn','rim'), rim:pick('rim','sn')};
+  x.rhythm = R[x.rhythm] ? x.rhythm : 'rock'; x.steps = r.st || 8; x.bars = 1; x.grid = {};
+  for (const [i, row] of Object.entries(r.g)){ if (i === 'cr') continue; const t = i in sub ? sub[i] : on.has(i) ? i : null; if (t && !x.grid[t]) x.grid[t] = row; }
+  if (on.has('cr')){ x.bars = 2; for (const i in x.grid) x.grid[i] += x.grid[i]; x.grid.cr = 'x'.padEnd(LEN(x), '.'); }
+  // instrumente aprinse dar necântate de ritm: o lovitură la final de măsură, ca să nu se piardă
+  const extra = [...on].filter(i => !x.grid[i]);
+  extra.forEach((i, n) => { const r2 = '.'.repeat(LEN(x)).split(''); r2[LEN(x) - 1 - n] = 'x'; x.grid[i] = r2.join(''); });
+  if (extra.length) x.rhythm = '';
+  delete x.inst; return x;
+}
 
 /* ---------- SUNETE (Web Audio) ---------- */
 let ac, noise;
@@ -105,35 +151,32 @@ function hit(i, t){ audio(); SND[i]?.(t ?? ac.currentTime + 0.01); }
 
 /* ---------- PLAYER (un singur sunet o dată) ---------- */
 let player = null;
-function stopPlay(){ if (!player) return; clearInterval(player.timer); markPlay(player.key, false); player = null; }
+function stopPlay(){ if (!player) return; clearInterval(player.timer); markPlay(player.key, false); markStep(player.key, null); player = null; }
 function markPlay(key, on){ document.querySelectorAll(`[data-pl="${key}"]`).forEach(b => { b.classList.toggle('on', on); b.textContent = on ? '■' : '▶'; }); }
-// events: funcție(pas) -> listă instrumente; steps: null = buclă infinită
-function startPlay(key, stepDur, len, events, loop){
+// Coloana care sună acum, în toate gridurile secțiunii.
+function markStep(id, n){
+  document.querySelectorAll(`[data-g="${id}"] .now`).forEach(e => e.classList.remove('now'));
+  if (n != null) document.querySelectorAll(`[data-g="${id}"] .s${n}`).forEach(e => e.classList.add('now'));
+}
+// events: funcție(pas) -> listă instrumente; onStep: apelat când pasul chiar sună
+function startPlay(key, stepDur, len, events, loop, onStep){
   if (player && player.key === key){ stopPlay(); return; }
   stopPlay(); audio();
   const p = player = {key, n:0, t: ac.currentTime + .08};
   p.timer = setInterval(() => {
     while (p.t < ac.currentTime + .15){
       if (!loop && p.n >= len){ setTimeout(() => player === p && stopPlay(), 400); clearInterval(p.timer); return; }
-      events(p.n % len).forEach(i => hit(i, p.t)); p.t += stepDur; p.n++;
+      const k = p.n % len;
+      events(k).forEach(i => hit(i, p.t));
+      if (onStep) setTimeout(() => player === p && onStep(k), Math.max(0, (p.t - ac.currentTime) * 1000));
+      p.t += stepDur; p.n++;
     }
   }, 25);
   markPlay(key, true);
 }
-function playBeat(song, sec){
-  const r = R[sec.rhythm] || R.rock, on = new Set(sec.inst);
-  const cym = r.cym === 'none' ? null : (on.has(r.cym) ? r.cym : on.has('hh') ? 'hh' : on.has('ri') ? 'ri' : null);
-  const snr = r.snr === 'rim' ? (on.has('rim') ? 'rim' : on.has('sn') ? 'sn' : null) : (on.has('sn') ? 'sn' : on.has('rim') ? 'rim' : null);
-  const toms = ['t3','t2','t1'].filter(x => on.has(x));
-  startPlay(sec.id, 60 / song.bpm / (r.st / 4) , r.st * 2, n => {
-    const s = n % r.st, ev = [];
-    if (cym && r.c.includes(s)) ev.push(cym);
-    if (on.has('k') && r.k.includes(s)) ev.push('k');
-    if (snr && r.s.includes(s)) ev.push(snr);
-    if (toms.length && r.t?.includes(s)) ev.push(toms[s % toms.length]);
-    if (n === 0 && on.has('cr')) ev.push('cr');
-    return ev;
-  }, true);
+// Gridul e sursa adevărului: lovituri pe aceeași coloană sună simultan.
+function playBeat(song, x){
+  startPlay(x.id, 60 / song.bpm / (x.steps / 4), LEN(x), n => INST.map(a => a[0]).filter(i => x.grid[i]?.[n] === 'x'), true, n => markStep(x.id, n));
 }
 function playFill(song, sec){
   if (!sec.hits.length) return;
@@ -144,7 +187,7 @@ function playFill(song, sec){
 function newSec(type, song){
   const s = {id:uid(), type, name:type, note:''};
   if (type === 'Strofă') s.name = 'Strofa ' + ((song?.sections.filter(x => x.type === 'Strofă').length || 0) + 1);
-  if (BEAT.includes(type)){ s.rhythm = type === 'Refren' ? 'rockride' : type === 'Intro' ? 'hh' : 'rock'; s.inst = [...R[s.rhythm].def]; }
+  if (BEAT.includes(type)){ s.steps = 8; s.bars = 1; s.grid = {}; applyPreset(s, type === 'Refren' ? 'rockride' : type === 'Intro' ? 'hh' : 'rock'); }
   if (type === 'Fill'){ s.hits = []; s.speed = 16; }
   return s;
 }
@@ -162,9 +205,9 @@ function demo(){
   a.sections[5].note = 'prima jumătate liniște, intru încet cu ride';
   a.sections.push(Object.assign(newSec('Coda'), {note:'Oprire pe 1 – crash + choke'}));
   const b = newSong('Exemplu – Baladă'); b.bpm = 72;
-  b.sections = [Object.assign(newSec('Strofă'), {rhythm:'ballad', inst:[...R.ballad.def]}),
+  b.sections = [applyPreset(newSec('Strofă'), 'ballad'),
     Object.assign(newSec('Fill'), {hits:['t1','t2','t3','cr'], speed:8}),
-    Object.assign(newSec('Refren'), {rhythm:'rockride', inst:['ri','sn','k','cr']}),
+    newSec('Refren'),
     Object.assign(newSec('Notiță'), {note:'Finalul îl dă chitaristul cu capul'})];
   const set = {id:uid(), name:'Concert demo', items:[{song:a.id, trans:'după coda, 4 pe hi-hat și intrăm în Baladă'}, {song:b.id, trans:''}]};
   return {songs:[a, b], sets:[set]};
@@ -172,15 +215,17 @@ function demo(){
 let db;
 try { db = JSON.parse(localStorage.getItem(KEY)); } catch(e){}
 if (!db || !Array.isArray(db.songs)) db = demo();
-db.sets ||= [];
+const fixDb = d => { d.sets ||= []; d.songs.forEach(s => s.sections.forEach(x => { if (BEAT.includes(x.type) && !x.grid) migrate(x); })); return d; };
+fixDb(db);
 const save = () => localStorage.setItem(KEY, JSON.stringify(db));
+save();
 
 /* ---------- NAVIGARE ---------- */
 let ui = {view:'home', tab:'songs', id:null, edit:false};
 function go(view, id, edit){ stopPlay(); ui = {...ui, view, id, edit:!!edit}; render(); scrollTo(0, 0); }
 const song = id => db.songs.find(s => s.id === id);
 const set = id => db.sets.find(s => s.id === id);
-function render(){ $('app').innerHTML = ui.view === 'song' ? vSong() : ui.view === 'set' ? vSet() : vHome(); }
+function render(){ $('app').innerHTML = ui.view === 'song' ? vSong() : ui.view === 'set' ? vSet() : vHome(); if (player) markPlay(player.key, true); }
 
 /* ---------- ECRAN PRINCIPAL ---------- */
 function vHome(){
@@ -201,13 +246,20 @@ function vSec(sg, x, edit, k){
   const head = edit ? `<div class="sh"><b>${esc(x.name)}</b>
       <button onclick="mv(${k},-1)">↑</button><button onclick="mv(${k},1)">↓</button>
       <button onclick="ren(${k})">✎</button><button class="dan" onclick="delSec(${k})">🗑</button></div>`
-    : `<div class="sh"><b>${esc(x.name)}</b>${x.type === 'Notiță' ? '' : `<button class="play" data-pl="${x.id}" onclick="pl('${sg.id}','${x.id}')">▶</button>`}</div>`;
+    : `<div class="sh"><b>${esc(x.name)}</b>${BEAT.includes(x.type) ? `<button class="${openG.has(x.id) ? 'on' : ''}" onclick="togGrid('${x.id}')">▦ Grid</button>` : ''}${x.type === 'Notiță' ? '' : `<button class="play" data-pl="${x.id}" onclick="pl('${sg.id}','${x.id}')">▶</button>`}</div>`;
   let body = '';
   if (BEAT.includes(x.type)){
-    body = edit ? `<div class="row" style="margin-top:8px"><select style="flex:1" onchange="setRh(${k},this.value)">${Object.entries(R).map(([id, r]) => `<option value="${id}" ${id === x.rhythm ? 'selected' : ''}>${r.n}</option>`).join('')}</select>
+    body = edit ? `<div class="row" style="margin-top:8px"><select style="flex:1;min-width:0" onchange="setRh(${k},this.value)">
+          <option value="" ${x.rhythm ? '' : 'selected'}>Ritm propriu (alege un preset…)</option>
+          ${Object.entries(R).map(([id, r]) => `<option value="${id}" ${id === x.rhythm ? 'selected' : ''}>${r.n}</option>`).join('')}</select>
         <button class="play" data-pl="${x.id}" onclick="pl('${sg.id}','${x.id}')">▶</button></div>
-        <div class="chips">${INST.map(([i, n]) => `<button class="chip ${x.inst.includes(i) ? 'on' : ''}" onclick="togI(${k},'${i}')">${n}</button>`).join('')}</div>`
-      : `<div class="rh">${esc(R[x.rhythm]?.n)}</div><div class="chips">${INST.map(([i, n]) => `<span class="chip ${x.inst.includes(i) ? 'on' : ''}">${n}</span>`).join('')}</div>`;
+        <div class="row" style="margin-top:8px">
+          <select onchange="setRes(${k},+this.value,null)"><option value="8" ${x.steps == 8 ? 'selected' : ''}>Optimi (8)</option><option value="16" ${x.steps == 16 ? 'selected' : ''}>Șaisprezecimi (16)</option></select>
+          <select onchange="setRes(${k},null,+this.value)"><option value="1" ${x.bars == 1 ? 'selected' : ''}>1 măsură</option><option value="2" ${x.bars == 2 ? 'selected' : ''}>2 măsuri</option></select>
+          <button onclick="clrGrid(${k})">Golește gridul</button></div>
+        ${vGrid(x, k)}`
+      : `${x.rhythm ? `<div class="rh">${esc(R[x.rhythm]?.n)}</div>` : ''}<div class="chips">${INST.map(([i, n]) => `<span class="chip ${x.grid[i] ? 'on' : ''}">${n}</span>`).join('')}</div>
+        ${openG.has(x.id) ? vGrid(x) : ''}`;
   } else if (x.type === 'Fill'){
     body = `<div class="chips">${x.hits.map(h => `<span class="hit">${INAME[h]}</span>`).join('') || '<span class="hint">(gol)</span>'}${edit ? '' : ` <span class="hint">${x.speed == 16 ? '1/16' : '1/8'}</span>`}</div>` +
       (edit ? `<div class="chips">${INST.map(([i, n]) => `<button class="chip on" onclick="addHit(${k},'${i}')">+ ${n}</button>`).join('')}</div>
@@ -226,8 +278,40 @@ function upd(){ save(); render(); }
 function mv(k, d){ const a = cur().sections, j = k + d; if (j < 0 || j >= a.length) return; [a[k], a[j]] = [a[j], a[k]]; upd(); }
 function ren(k){ const n = prompt('Nume secțiune:', sec(k).name); if (n?.trim()){ sec(k).name = n.trim(); upd(); } }
 function delSec(k){ if (confirm('Ștergi „' + sec(k).name + '”?')){ cur().sections.splice(k, 1); upd(); } }
-function setRh(k, v){ const x = sec(k); x.rhythm = v; x.inst = [...R[v].def]; stopPlay(); upd(); }
-function togI(k, i){ const x = sec(k), on = x.inst.includes(i); x.inst = on ? x.inst.filter(y => y !== i) : [...x.inst, i]; if (!on) hit(i); stopPlay(); upd(); }
+/* ---------- GRID: afișare + editare ---------- */
+const openG = new Set(); // secțiuni cu gridul deschis în vizualizare (nu se salvează)
+function togGrid(id){ openG.has(id) ? openG.delete(id) : openG.add(id); render(); }
+// k dat = editabil. Numerotare 1 & 2 & (8 pași) sau 1 e & a (16 pași).
+function vGrid(x, k){
+  const L = LEN(x), per = x.steps / 4, sub = per === 4 ? ['', 'e', '&', 'a'] : ['', '&'];
+  const cls = c => `c s${c}${c % per ? '' : ' bt'}${c && c % x.steps === 0 ? ' br' : ''}`;
+  let h = `<span class="lab"></span>`;
+  for (let c = 0; c < L; c++) h += `<span class="${cls(c)} hd">${c % per ? sub[c % per] : (c % x.steps) / per + 1}</span>`;
+  for (const [i, n] of INST){
+    const r = rowOf(x, i);
+    h += `<span class="lab">${n}</span>`;
+    for (let c = 0; c < L; c++) h += `<span class="${cls(c)}${r[c] === 'x' ? ' on' : ''}"${k != null ? ` onclick="cell(this,${k},'${i}',${c})"` : ''}></span>`;
+  }
+  return `<div class="gw"><div class="grid${k != null ? ' ed' : ''}" data-g="${x.id}" style="--n:${L}">${h}</div></div>`;
+}
+function cell(el, k, i, c){
+  const x = sec(k), r = rowOf(x, i).split(''); r[c] = r[c] === 'x' ? '.' : 'x';
+  const s = r.join(''); if (s.includes('x')) x.grid[i] = s; else delete x.grid[i];
+  el.classList.toggle('on', r[c] === 'x'); if (r[c] === 'x') hit(i);
+  if (x.rhythm){ x.rhythm = ''; el.closest('.sec').querySelector('select').value = ''; }
+  save();
+}
+function setRh(k, v){
+  const x = sec(k);
+  if (!v || (!x.rhythm && Object.keys(x.grid).length && !confirm('Înlocuiești gridul cu „' + R[v].n + '”?'))) return render();
+  applyPreset(x, v); stopPlay(); upd();
+}
+function setRes(k, steps, bars){
+  const x = sec(k), st = steps ?? x.steps, b = bars ?? x.bars, n = regrid(x, st, b);
+  if (n.lost && !confirm(`Se pierd ${n.lost} lovituri care nu mai încap. Continui?`)) return render();
+  stopPlay(); x.grid = n.g; x.steps = st; x.bars = b; upd();
+}
+function clrGrid(k){ if (!confirm('Golești gridul?')) return; stopPlay(); sec(k).grid = {}; sec(k).rhythm = ''; upd(); }
 function addHit(k, i){ sec(k).hits.push(i); hit(i); upd(); }
 function undoHit(k){ sec(k).hits.pop(); upd(); }
 function clrHit(k){ sec(k).hits = []; upd(); }
@@ -281,6 +365,7 @@ function importJson(inp){
   const f = inp.files[0]; if (!f) return;
   f.text().then(t => { const d = JSON.parse(t);
     if (!Array.isArray(d.songs) || !d.songs.every(s => Array.isArray(s.sections))) throw 0;
+    fixDb(d);
     if (confirm(`Am găsit ${d.songs.length} melodii și ${(d.sets || []).length} seturi.\nOK = înlocuiește tot\nCancel = adaugă`)){ db.songs = d.songs; db.sets = d.sets || []; }
     else { db.songs.push(...d.songs); db.sets.push(...(d.sets || [])); }
     save(); render();

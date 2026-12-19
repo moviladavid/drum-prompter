@@ -5,7 +5,11 @@ Fișiere: `index.html`, `manifest.json`, `sw.js`, `icon-180/192/512.png`. Fără
 ## Cum se folosește
 - **Melodii**: „+ Melodie” → scrii titlul; primește automat Strofa 1, Fill, Refren, Fill, Strofa 2.
 - Ecranul melodiei arată toate secțiunile una sub alta. **✎ Editează** ca să schimbi:
-  - **Strofă / Refren / Bridge / Intro / Coda**: alegi un ritm din listă și aprinzi instrumentele folosite (HiHat, Snare, Kick, Ramă, Tom1–3, Crash, Ride). ▶ cântă ritmul în buclă cu instrumentele aprinse (Ride ține locul lui HiHat, Ramă poate ține locul lui Snare), ▶ din nou = stop.
+  - **Strofă / Refren / Bridge / Intro / Coda**: au un **grid de bătăi** – un rând pe instrument (HiHat, Snare, Kick, Ramă, Tom1–3, Crash, Ride), coloanele numărate „1 & 2 & 3 & 4 &” (sau „1 e & a” la șaisprezecimi). Atingi o căsuță ca să pui sau să scoți lovitura (o și auzi). Loviturile de pe aceeași coloană sună împreună.
+    - Alegi un ritm gata făcut (Rock simplu, Rock cu ride, Baladă, Doar hi-hat, Tobe mari, Disco, Shuffle) ca punct de pornire, apoi îl modifici.
+    - Optimi (8) / Șaisprezecimi (16), 1 sau 2 măsuri, „Golește gridul”. La 16 pași gridul se derulează orizontal.
+    - ▶ cântă gridul în buclă, iar coloana care sună e marcată. ▶ din nou = stop.
+    - În vizualizare vezi dintr-o privire instrumentele folosite (chip-urile aprinse). „▦ Grid” arată gridul (doar citire) când repeți.
   - **Fill**: apeși instrumentele în ordine (ex. Snare Snare Tom1 Tom3 Crash); „⌫ Ultima” / „Golește”; optimi sau șaisprezecimi. ▶ cântă fill-ul o dată.
   - **Notiță**: doar text. Orice secțiune are și o notiță opțională.
   - ↑ ↓ mută, ✎ redenumește, 🗑 șterge; „+ Adaugă secțiune…” jos.
